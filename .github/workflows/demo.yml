@@ -1,0 +1,34 @@
+name: Docker greeting
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/demo.yml]
+  workflow_dispatch:
+    inputs:
+      builder:
+        description: Builder configuration
+        type: choice
+        default: profile
+        options: [profile, explicit]
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: namespace-profile-default
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure Namespace Buildx explicitly
+        if: inputs.builder == 'explicit'
+        uses: namespacelabs/nscloud-setup-buildx-action@v0
+      - name: Compile and stage only the binary and Dockerfile
+        run: |
+          mkdir image
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o image/hello main.go
+          cp Dockerfile image/
+      - name: Build without publishing
+        run: docker buildx build --load --tag hello:demo image
+      - name: Run the image and verify its output
+        run: docker run --rm --network none hello:demo | grep -Fx 'Hello from Docker'
